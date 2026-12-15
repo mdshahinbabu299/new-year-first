@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beyond the Sky — Environment Preview</title>
+<style>
+  :root{
+    --midnight:#080D1C; --cosmic:#101B38; --royal:#252048;
+    --gold:#D4AF37; --starlight:#F5E6C8; --violet:#8B5CF6;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#05070F;overflow:hidden;font-family:Georgia,serif}
+  .stage{position:fixed;inset:0;display:grid;place-items:center}
+  .scene{position:relative;overflow:hidden;background:var(--midnight);border-radius:8px;
+         box-shadow:0 0 80px rgba(139,92,246,.15),0 0 200px rgba(8,13,28,.9)}
+  .scene.sixteen-nine{width:min(96vw,calc(96vh*16/9));aspect-ratio:16/9}
+  .scene.nine-sixteen{width:min(48vh*9/16,96vw);aspect-ratio:9/16;display:none}
+  .layer{position:absolute;inset:-6%;width:112%;height:112%;background-size:100% 100%;
+         will-change:transform;pointer-events:none}
+  .layer.base{inset:0;width:100%;height:100%}
+  .guides{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;
+          border:0}
+  .guides.on{opacity:1}
+  .guides .zone{position:absolute;border:1px dashed rgba(212,175,55,.5);border-radius:12px}
+  .guides .zone .tag{position:absolute;top:-26px;left:8px;font:11px/1.5 sans-serif;
+      color:rgba(245,230,200,.8);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+  .ui{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:50}
+  .ui button{background:rgba(16,27,56,.8);border:1px solid rgba(212,175,55,.4);color:var(--starlight);
+      padding:8px 16px;border-radius:20px;cursor:pointer;font-size:13px;letter-spacing:.05em}
+  .ui button:hover{border-color:var(--gold)}
+  .ui button.active{background:rgba(212,175,55,.2)}
+  @media (max-aspect-ratio: 3/4){ .scene.nine-sixteen{display:block}.scene.sixteen-nine{display:none} }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="scene" id="scene">
+    <div class="layer base"     id="l-sky"    style="background-image:url(assets/sky/base-sky.svg)"></div>
+    <div class="layer"          id="l-neb"    style="background-image:url(assets/nebula/nebula-layer.svg)"></div>
+    <div class="layer"          id="l-stars"  style="background-image:url(assets/stars/starfield.svg)"></div>
+    <div class="layer"          id="l-dcloud" style="background-image:url(assets/clouds-distant/distant-clouds.svg);opacity:.9"></div>
+    <div class="layer"          id="l-moon"   style="background-image:url(assets/moon/crescent-moon.svg);inset:0;width:100%;height:100%;
+      background-size:auto;background-repeat:no-repeat;background-position:6% 14%"></div>
+    <div class="layer"          id="l-glow"   style="background-image:url(assets/moonlight/moon-glow.svg);inset:0;width:100%;height:100%;
+      background-size:auto;background-repeat:no-repeat;background-position:6% 14%;mix-blend-mode:screen"></div>
+    <div class="layer"          id="l-mcloud" style="background-image:url(assets/clouds-mid/midground-clouds.svg)"></div>
+    <div class="layer"          id="l-fcloud" style="background-image:url(assets/clouds-foreground/foreground-clouds.svg)"></div>
+    <div class="layer"          id="l-part"   style="background-image:url(assets/particles/golden-particles.svg);mix-blend-mode:screen"></div>
+    <div class="layer"          id="l-shoot"  style="background-image:url(assets/shooting-stars/shooting-stars.svg);mix-blend-mode:screen"></div>
+    <div class="guides" id="guides">
+      <div class="zone" style="left:30%;top:16%;width:40%;height:30%"><span class="tag">Signature / 2027 typography — clean negative space</span></div>
+      <div class="zone" style="left:33%;top:62%;width:34%;height:32%"><span class="tag">Magical doorway — next scene</span></div>
+    </div>
+  </div>
+</div>
+<div class="ui">
+  <button id="btnRatio">Aspect: 16:9</button>
+  <button id="btnGuides">Composition guides</button>
+</div>
+<script>
+  // Layer registry with parallax depth factors (translate scale)
+  const layers = {
+    'l-sky':    0.0, 'l-neb': 2, 'l-stars': 3, 'l-dcloud': 5,
+    'l-moon':   2, 'l-glow': 2, 'l-mcloud': 12, 'l-fcloud': 24,
+    'l-part':   16, 'l-shoot': 3
+  };
+  // Autonomous cloud drift
+  const drift = [
+    ['l-dcloud', 90000, 26],
+    ['l-mcloud', 64000, 20],
+    ['l-fcloud', 42000, 16],
+    ['l-part',   38000, 12],
+    ['l-neb',   140000, 8],
+    ['l-stars', 200000, 5]
+  ];
+  drift.forEach(([id, dur, amp]) => {
+    const el = document.getElementById(id);
+    el.animate(
+      [{transform:'translateX(0px)'},{transform:`translateX(${amp}px)`},{transform:'translateX(0px)'}],
+      {duration:dur, iterations:Infinity, easing:'ease-in-out'}
+    );
+  });
+  // Pointer parallax — applied only to non-drifting layers (moon, glow, shooting
+  // stars); drifting layers already carry their own eased motion.
+  const parallax = { 'l-moon': 6, 'l-glow': 6, 'l-shoot': 3 };
+  let tx=0, ty=0, cx=0, cy=0;
+  addEventListener('pointermove', e => {
+    tx = (e.clientX/innerWidth - .5); ty = (e.clientY/innerHeight - .5);
+  });
+  function tick(){
+    cx += (tx-cx)*.04; cy += (ty-cy)*.04;
+    for (const [id,d] of Object.entries(parallax)){
+      const el = document.getElementById(id);
+      const base = el.dataset.baseTransform || '';
+      if (id==='l-moon' || id==='l-glow'){
+        const pos = getComputedStyle(el).backgroundPosition;
+        el.dataset.baseTransform = '';
+      }
+      el.style.transform = `translate(${-cx*d}px,${-cy*d*0.6}px)`;
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+  // UI
+  const scene=document.getElementById('scene'), btn=document.getElementById('btnRatio');
+  btn.onclick=()=>{
+    const is169=scene.classList.contains('sixteen-nine');
+    scene.classList.toggle('sixteen-nine',!is169);
+    scene.classList.toggle('nine-sixteen',is169);
+    btn.textContent=is169?'Aspect: 9:16':'Aspect: 16:9';
+  };
+  document.getElementById('btnGuides').onclick=e=>{
+    document.getElementById('guides').classList.toggle('on');
+    e.target.classList.toggle('active');
+  };
+</script>
+</body>
+</html>

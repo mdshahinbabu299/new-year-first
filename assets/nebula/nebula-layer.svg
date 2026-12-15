@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+  <defs>
+    <radialGradient id="neb1" cx="0.22" cy="0.28" r="0.42">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.28"/>
+      <stop offset="0.45" stop-color="#5B4B9D" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#5B4B9D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="neb2" cx="0.68" cy="0.42" r="0.5">
+      <stop offset="0" stop-color="#4C5B9E" stop-opacity="0.2"/>
+      <stop offset="0.5" stop-color="#2B3A6B" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#2B3A6B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="neb3" cx="0.46" cy="0.12" r="0.36">
+      <stop offset="0" stop-color="#D4AF37" stop-opacity="0.08"/>
+      <stop offset="0.6" stop-color="#B08D2E" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#B08D2E" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="60"/>
+    </filter>
+  </defs>
+  <g filter="url(#soft)">
+    <ellipse cx="845" cy="605" rx="900" ry="520" fill="url(#neb1)"/>
+    <ellipse cx="2610" cy="907" rx="1050" ry="560" fill="url(#neb2)"/>
+    <ellipse cx="1765" cy="260" rx="760" ry="380" fill="url(#neb3)"/>
+    <ellipse cx="500" cy="1500" rx="700" ry="400" fill="url(#neb2)" opacity="0.6"/>
+  </g>
+</svg>

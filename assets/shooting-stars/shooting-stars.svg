@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+<defs>
+  <linearGradient id="trail" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#F5E6C8" stop-opacity="1"/>
+    <stop offset="1" stop-color="#F5E6C8" stop-opacity="0"/>
+  </linearGradient>
+  <filter id="gs"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <style>
+    .ss { animation: shoot 9s linear infinite; opacity: 0; }
+    .ss2 { animation: shoot 13s linear infinite; animation-delay: -4s; opacity: 0; }
+    .ss3 { animation: shoot 17s linear infinite; animation-delay: -8s; opacity: 0; }
+    @keyframes shoot {
+      0% { transform: translate(0,0); opacity: 0; }
+      4% { opacity: 1; }
+      9% { transform: translate(520px,260px); opacity: 0; }
+      100% { transform: translate(520px,260px); opacity: 0; }
+    }
+  </style>
+</defs>
+<g filter="url(#gs)">
+  <g class="ss"><line x1="2600" y1="300" x2="2906" y2="448" stroke="url(#trail)" stroke-width="4" stroke-linecap="round" opacity="0.9"/></g>
+  <g class="ss2"><line x1="800" y1="180" x2="1028" y2="305" stroke="url(#trail)" stroke-width="4" stroke-linecap="round" opacity="0.7"/></g>
+  <g class="ss3"><line x1="3300" y1="700" x2="3479" y2="810" stroke="url(#trail)" stroke-width="4" stroke-linecap="round" opacity="0.6"/></g>
+</g>
+</svg>
