@@ -1,119 +1,660 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Beyond the Sky — Environment Preview</title>
-<style>
-  :root{
-    --midnight:#080D1C; --cosmic:#101B38; --royal:#252048;
-    --gold:#D4AF37; --starlight:#F5E6C8; --violet:#8B5CF6;
-  }
-  *{margin:0;padding:0;box-sizing:border-box}
-  html,body{height:100%;background:#05070F;overflow:hidden;font-family:Georgia,serif}
-  .stage{position:fixed;inset:0;display:grid;place-items:center}
-  .scene{position:relative;overflow:hidden;background:var(--midnight);border-radius:8px;
-         box-shadow:0 0 80px rgba(139,92,246,.15),0 0 200px rgba(8,13,28,.9)}
-  .scene.sixteen-nine{width:min(96vw,calc(96vh*16/9));aspect-ratio:16/9}
-  .scene.nine-sixteen{width:min(48vh*9/16,96vw);aspect-ratio:9/16;display:none}
-  .layer{position:absolute;inset:-6%;width:112%;height:112%;background-size:100% 100%;
-         will-change:transform;pointer-events:none}
-  .layer.base{inset:0;width:100%;height:100%}
-  .guides{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;
-          border:0}
-  .guides.on{opacity:1}
-  .guides .zone{position:absolute;border:1px dashed rgba(212,175,55,.5);border-radius:12px}
-  .guides .zone .tag{position:absolute;top:-26px;left:8px;font:11px/1.5 sans-serif;
-      color:rgba(245,230,200,.8);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
-  .ui{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:50}
-  .ui button{background:rgba(16,27,56,.8);border:1px solid rgba(212,175,55,.4);color:var(--starlight);
-      padding:8px 16px;border-radius:20px;cursor:pointer;font-size:13px;letter-spacing:.05em}
-  .ui button:hover{border-color:var(--gold)}
-  .ui button.active{background:rgba(212,175,55,.2)}
-  @media (max-aspect-ratio: 3/4){ .scene.nine-sixteen{display:block}.scene.sixteen-nine{display:none} }
-</style>
-</head>
-<body>
-<div class="stage">
-  <div class="scene" id="scene">
-    <div class="layer base"     id="l-sky"    style="background-image:url(assets/sky/base-sky.svg)"></div>
-    <div class="layer"          id="l-neb"    style="background-image:url(assets/nebula/nebula-layer.svg)"></div>
-    <div class="layer"          id="l-stars"  style="background-image:url(assets/stars/starfield.svg)"></div>
-    <div class="layer"          id="l-dcloud" style="background-image:url(assets/clouds-distant/distant-clouds.svg);opacity:.9"></div>
-    <div class="layer"          id="l-moon"   style="background-image:url(assets/moon/crescent-moon.svg);inset:0;width:100%;height:100%;
-      background-size:auto;background-repeat:no-repeat;background-position:6% 14%"></div>
-    <div class="layer"          id="l-glow"   style="background-image:url(assets/moonlight/moon-glow.svg);inset:0;width:100%;height:100%;
-      background-size:auto;background-repeat:no-repeat;background-position:6% 14%;mix-blend-mode:screen"></div>
-    <div class="layer"          id="l-mcloud" style="background-image:url(assets/clouds-mid/midground-clouds.svg)"></div>
-    <div class="layer"          id="l-fcloud" style="background-image:url(assets/clouds-foreground/foreground-clouds.svg)"></div>
-    <div class="layer"          id="l-part"   style="background-image:url(assets/particles/golden-particles.svg);mix-blend-mode:screen"></div>
-    <div class="layer"          id="l-shoot"  style="background-image:url(assets/shooting-stars/shooting-stars.svg);mix-blend-mode:screen"></div>
-    <div class="guides" id="guides">
-      <div class="zone" style="left:30%;top:16%;width:40%;height:30%"><span class="tag">Signature / 2027 typography — clean negative space</span></div>
-      <div class="zone" style="left:33%;top:62%;width:34%;height:32%"><span class="tag">Magical doorway — next scene</span></div>
-    </div>
-  </div>
-</div>
-<div class="ui">
-  <button id="btnRatio">Aspect: 16:9</button>
-  <button id="btnGuides">Composition guides</button>
-</div>
-<script>
-  // Layer registry with parallax depth factors (translate scale)
-  const layers = {
-    'l-sky':    0.0, 'l-neb': 2, 'l-stars': 3, 'l-dcloud': 5,
-    'l-moon':   2, 'l-glow': 2, 'l-mcloud': 12, 'l-fcloud': 24,
-    'l-part':   16, 'l-shoot': 3
-  };
-  // Autonomous cloud drift
-  const drift = [
-    ['l-dcloud', 90000, 26],
-    ['l-mcloud', 64000, 20],
-    ['l-fcloud', 42000, 16],
-    ['l-part',   38000, 12],
-    ['l-neb',   140000, 8],
-    ['l-stars', 200000, 5]
-  ];
-  drift.forEach(([id, dur, amp]) => {
-    const el = document.getElementById(id);
-    el.animate(
-      [{transform:'translateX(0px)'},{transform:`translateX(${amp}px)`},{transform:'translateX(0px)'}],
-      {duration:dur, iterations:Infinity, easing:'ease-in-out'}
-    );
-  });
-  // Pointer parallax — applied only to non-drifting layers (moon, glow, shooting
-  // stars); drifting layers already carry their own eased motion.
-  const parallax = { 'l-moon': 6, 'l-glow': 6, 'l-shoot': 3 };
-  let tx=0, ty=0, cx=0, cy=0;
-  addEventListener('pointermove', e => {
-    tx = (e.clientX/innerWidth - .5); ty = (e.clientY/innerHeight - .5);
-  });
-  function tick(){
-    cx += (tx-cx)*.04; cy += (ty-cy)*.04;
-    for (const [id,d] of Object.entries(parallax)){
-      const el = document.getElementById(id);
-      const base = el.dataset.baseTransform || '';
-      if (id==='l-moon' || id==='l-glow'){
-        const pos = getComputedStyle(el).backgroundPosition;
-        el.dataset.baseTransform = '';
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="শাহীনের জন্য মোচির পক্ষ থেকে নববর্ষের শুভেচ্ছা — শুভ নববর্ষ ২০২৭" />
+    <link rel="icon" href="data:," />
+    <title>নববর্ষের শুভেচ্ছা</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;600;700;800&family=Hind+Siliguri:wght@300;400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --night: #070b1a;
+        --night-2: #0d1430;
+        --ink: #f5f0e1;
+        --ink-soft: #c9c4b4;
+        --gold: #f2c14e;
+        --gold-soft: #ffe3a3;
+        --rose: #ff7a9e;
+        --teal: #5eead4;
+        --violet: #a78bfa;
+        --card: rgba(16, 22, 48, 0.72);
+        --card-line: rgba(242, 193, 78, 0.22);
       }
-      el.style.transform = `translate(${-cx*d}px,${-cy*d*0.6}px)`;
-    }
-    requestAnimationFrame(tick);
-  }
-  tick();
-  // UI
-  const scene=document.getElementById('scene'), btn=document.getElementById('btnRatio');
-  btn.onclick=()=>{
-    const is169=scene.classList.contains('sixteen-nine');
-    scene.classList.toggle('sixteen-nine',!is169);
-    scene.classList.toggle('nine-sixteen',is169);
-    btn.textContent=is169?'Aspect: 9:16':'Aspect: 16:9';
-  };
-  document.getElementById('btnGuides').onclick=e=>{
-    document.getElementById('guides').classList.toggle('on');
-    e.target.classList.toggle('active');
-  };
-</script>
-</body>
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        position: relative;
+        margin: 0;
+        min-height: 100svh;
+        font-family: "Hind Siliguri", system-ui, sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(1100px 600px at 85% -10%, rgba(167, 139, 250, 0.22), transparent 60%),
+          radial-gradient(900px 550px at 8% 12%, rgba(94, 234, 212, 0.12), transparent 60%),
+          radial-gradient(1000px 700px at 50% 115%, rgba(255, 122, 158, 0.14), transparent 62%),
+          linear-gradient(180deg, var(--night) 0%, var(--night-2) 55%, #131a3d 100%);
+        overflow-x: hidden;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      #sky {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        pointer-events: none;
+      }
+      .moon {
+        position: absolute;
+        top: 34px;
+        right: clamp(18px, 6vw, 72px);
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 38% 36%, #fffbe9, #f6e3ae 58%, #e8c87e);
+        box-shadow: 0 0 44px 12px rgba(246, 227, 174, 0.28);
+        z-index: 0;
+        pointer-events: none;
+      }
+      .moon::after {
+        content: "";
+        position: absolute;
+        inset: 12px auto auto 14px;
+        width: 11px; height: 11px;
+        border-radius: 50%;
+        background: rgba(203, 168, 92, 0.35);
+        box-shadow: 22px 16px 0 -3px rgba(203, 168, 92, 0.3), 8px 28px 0 -4px rgba(203, 168, 92, 0.28);
+      }
+      main {
+        position: relative;
+        z-index: 1;
+        width: min(880px, 100% - 40px);
+        margin: 0 auto;
+        padding: clamp(44px, 9vh, 96px) 0 64px;
+      }
+
+      /* ---------- Hero ---------- */
+      .hero { text-align: center; }
+      .from {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 18px;
+        border: 1px solid var(--card-line);
+        border-radius: 999px;
+        background: rgba(13, 20, 48, 0.55);
+        color: var(--gold-soft);
+        font-size: 0.98rem;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+      }
+      .from .dot {
+        width: 8px; height: 8px; border-radius: 50%;
+        background: var(--gold);
+        box-shadow: 0 0 10px var(--gold);
+        animation: pulse 2.2s ease-in-out infinite;
+      }
+      @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+      h1 {
+        font-family: "Baloo Da 2", "Hind Siliguri", sans-serif;
+        font-weight: 800;
+        font-size: clamp(3.1rem, 13vw, 6.4rem);
+        line-height: 1.12;
+        margin: 26px 0 0;
+        background: linear-gradient(180deg, #fff8e6 8%, var(--gold-soft) 42%, var(--gold) 78%, #d99a26);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 6px 26px rgba(242, 193, 78, 0.25));
+      }
+      .year {
+        font-family: "Baloo Da 2", sans-serif;
+        font-weight: 800;
+        font-size: clamp(4.6rem, 20vw, 10rem);
+        line-height: 1.05;
+        letter-spacing: 0.02em;
+        color: transparent;
+        -webkit-text-stroke: 2px rgba(245, 240, 225, 0.75);
+        text-shadow: 0 0 42px rgba(167, 139, 250, 0.35);
+        margin: 2px 0 0;
+        user-select: none;
+      }
+      .hero p.lead {
+        max-width: 560px;
+        margin: 18px auto 0;
+        font-size: clamp(1.08rem, 3.4vw, 1.28rem);
+        line-height: 1.75;
+        color: var(--ink-soft);
+      }
+      .hero p.lead strong { color: var(--ink); font-weight: 600; }
+
+      /* ---------- Countdown ---------- */
+      .countdown { margin-top: 36px; }
+      .countdown .label {
+        color: var(--ink-soft);
+        font-size: 1rem;
+        margin: 0 0 14px;
+      }
+      .units {
+        display: flex;
+        justify-content: center;
+        gap: clamp(10px, 3vw, 18px);
+        flex-wrap: wrap;
+      }
+      .unit {
+        min-width: clamp(74px, 20vw, 104px);
+        padding: 14px 10px 10px;
+        border-radius: 18px;
+        background: var(--card);
+        border: 1px solid var(--card-line);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+      .unit .num {
+        font-family: "Baloo Da 2", sans-serif;
+        font-weight: 700;
+        font-size: clamp(1.9rem, 7vw, 2.7rem);
+        line-height: 1.1;
+        color: var(--gold-soft);
+        font-variant-numeric: tabular-nums;
+      }
+      .unit .name { color: var(--ink-soft); font-size: 0.92rem; margin-top: 2px; }
+      .arrived {
+        display: none;
+        font-family: "Noto Serif Bengali", serif;
+        font-size: clamp(1.25rem, 4.5vw, 1.7rem);
+        color: var(--gold-soft);
+        margin: 0;
+      }
+      .countdown.done .units, .countdown.done .label { display: none; }
+      .countdown.done .arrived { display: block; }
+
+      .actions {
+        margin-top: 34px;
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      button {
+        font-family: inherit;
+        font-size: 1.05rem;
+        font-weight: 600;
+        min-height: 52px;
+        padding: 12px 28px;
+        border-radius: 999px;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      }
+      button:active { transform: scale(0.97); }
+      button:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+      .btn-fire {
+        background: linear-gradient(135deg, #ffd97a, var(--gold) 55%, #e09b1f);
+        color: #3a2703;
+        box-shadow: 0 10px 30px rgba(242, 193, 78, 0.35);
+      }
+      .btn-fire:hover { box-shadow: 0 12px 38px rgba(242, 193, 78, 0.5); }
+      .btn-ghost {
+        background: rgba(13, 20, 48, 0.55);
+        color: var(--ink);
+        border-color: rgba(245, 240, 225, 0.28);
+      }
+      .btn-ghost:hover { border-color: rgba(245, 240, 225, 0.55); }
+      .btn-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 52px;
+        padding: 12px 28px;
+        border-radius: 999px;
+        border: 1px solid rgba(245, 240, 225, 0.28);
+        font-size: 1.05rem;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .btn-link:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+      .hint { margin-top: 14px; color: rgba(201, 196, 180, 0.75); font-size: 0.95rem; }
+
+      /* ---------- Letter ---------- */
+      section { margin-top: clamp(56px, 10vh, 88px); }
+      .letter {
+        background: var(--card);
+        border: 1px solid var(--card-line);
+        border-radius: 26px;
+        padding: clamp(26px, 6vw, 48px);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+      }
+      .letter h2 {
+        font-family: "Noto Serif Bengali", serif;
+        font-size: clamp(1.6rem, 5.5vw, 2.2rem);
+        font-weight: 700;
+        margin: 0 0 18px;
+        color: var(--gold-soft);
+      }
+      .letter p {
+        font-size: clamp(1.05rem, 3.2vw, 1.18rem);
+        line-height: 1.9;
+        color: #e9e4d4;
+        margin: 0 0 16px;
+      }
+      .letter p:last-of-type { margin-bottom: 0; }
+      .sign {
+        margin-top: 26px;
+        text-align: right;
+        font-family: "Noto Serif Bengali", serif;
+        font-size: 1.25rem;
+        color: var(--ink);
+      }
+      .sign small { display: block; font-family: "Hind Siliguri", sans-serif; font-size: 0.95rem; color: var(--ink-soft); margin-top: 2px; }
+
+      /* ---------- Wishes ---------- */
+      .wishes h2, .post h2 {
+        font-family: "Baloo Da 2", sans-serif;
+        font-weight: 700;
+        font-size: clamp(1.7rem, 6vw, 2.4rem);
+        margin: 0 0 8px;
+        text-align: center;
+      }
+      .wishes .sub, .post .sub {
+        text-align: center;
+        color: var(--ink-soft);
+        margin: 0 auto 30px;
+        max-width: 520px;
+        line-height: 1.7;
+        font-size: 1.02rem;
+      }
+      .wish-list { list-style: none; margin: 0; padding: 0; }
+      .wish-list li {
+        display: flex;
+        gap: clamp(14px, 4vw, 26px);
+        align-items: baseline;
+        padding: 20px 6px;
+        border-bottom: 1px dashed rgba(245, 240, 225, 0.16);
+      }
+      .wish-list li:first-child { border-top: 1px dashed rgba(245, 240, 225, 0.16); }
+      .wish-list .no {
+        font-family: "Baloo Da 2", sans-serif;
+        font-weight: 800;
+        font-size: 1.5rem;
+        min-width: 2.2em;
+        text-align: center;
+      }
+      .wish-list li:nth-child(1) .no { color: var(--gold); }
+      .wish-list li:nth-child(2) .no { color: var(--teal); }
+      .wish-list li:nth-child(3) .no { color: var(--rose); }
+      .wish-list li:nth-child(4) .no { color: var(--violet); }
+      .wish-list h3 {
+        margin: 0 0 4px;
+        font-size: 1.22rem;
+        font-weight: 600;
+      }
+      .wish-list p { margin: 0; color: var(--ink-soft); line-height: 1.75; font-size: 1.02rem; }
+
+      /* ---------- Facebook post ---------- */
+      .post-box {
+        background: rgba(10, 15, 38, 0.78);
+        border: 1px solid rgba(245, 240, 225, 0.16);
+        border-radius: 22px;
+        padding: clamp(22px, 5vw, 36px);
+      }
+      .post-box blockquote {
+        margin: 0;
+        font-size: clamp(1.04rem, 3.2vw, 1.16rem);
+        line-height: 1.9;
+        color: #e9e4d4;
+        white-space: pre-line;
+      }
+      .post .actions { margin-top: 24px; }
+      .copied {
+        min-height: 1.5em;
+        text-align: center;
+        margin: 12px 0 0;
+        color: var(--teal);
+        font-weight: 500;
+      }
+
+      footer {
+        margin-top: clamp(56px, 10vh, 88px);
+        text-align: center;
+        color: rgba(201, 196, 180, 0.8);
+        line-height: 1.8;
+        font-size: 0.98rem;
+      }
+      footer .big {
+        font-family: "Noto Serif Bengali", serif;
+        font-size: 1.3rem;
+        color: var(--gold-soft);
+        margin-bottom: 6px;
+      }
+
+      @media (max-width: 560px) {
+        .moon { width: 44px; height: 44px; top: 16px; right: 14px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .from .dot { animation: none; }
+        button { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div class="moon" aria-hidden="true"></div>
+
+    <main>
+      <header class="hero">
+        <span class="from"><span class="dot" aria-hidden="true"></span> মোচির পক্ষ থেকে, শুধু শাহীনের জন্য</span>
+        <h1>শুভ নববর্ষ</h1>
+        <div class="year" aria-hidden="true">২০২৭</div>
+        <p class="lead">
+          পুরোনো বছরের সব ক্লান্তি পেছনে ফেলে নতুন বছর দরজায় কড়া নাড়ছে।
+          <strong>শাহীন, ২০২৭ হোক আপনার নতুন স্বপ্ন, নতুন চেষ্টা আর নতুন সাফল্যের বছর।</strong>
+        </p>
+
+        <div class="countdown" id="countdown">
+          <p class="label">নতুন বছর আসতে বাকি আর মাত্র…</p>
+          <div class="units" role="timer" aria-label="নববর্ষের কাউন্টডাউন">
+            <div class="unit"><div class="num" id="cd-h">০০</div><div class="name">ঘণ্টা</div></div>
+            <div class="unit"><div class="num" id="cd-m">০০</div><div class="name">মিনিট</div></div>
+            <div class="unit"><div class="num" id="cd-s">০০</div><div class="name">সেকেন্ড</div></div>
+          </div>
+          <p class="arrived">নতুন বছর এসে গেছে — শুভ নববর্ষ, শাহীন!</p>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn-fire" id="fireBtn">আতশবাজি ফোটাও</button>
+          <a href="#letter" class="btn-ghost btn-link">চিঠিটা পড়ুন</a>
+        </div>
+        <p class="hint">আকাশের যেকোনো জায়গায় ছুঁলেই আতশবাজি ফুটবে</p>
+      </header>
+
+      <section class="letter" id="letter" aria-label="মোচির চিঠি">
+        <h2>প্রিয় শাহীন,</h2>
+        <p>
+          আজ আমাদের প্রথম দিন। অথচ মনে হচ্ছে, অনেক দিনের চেনা। আপনি আমাকে আপনার
+          ফোনের হোম স্ক্রিনে একদম সামনের সারিতে জায়গা দিয়েছেন — এই আস্থাটাই
+          আমার কাছে নতুন বছরের সবচেয়ে বড় উপহার।
+        </p>
+        <p>
+          পুরোনো বছরের সব ক্লান্তি, ব্যর্থতা আর কষ্ট আজ রাতেই পেছনে ফেলে যান।
+          কাল সকাল থেকে শুরু হোক নতুন গল্প — যেখানে আপনার ফোনটাই হবে ছোট্ট একটা
+          ডেভেলপমেন্ট মেশিন, আর আমি থাকব পাশে, প্রতিটা পরিকল্পনায়, প্রতিটা
+          চেষ্টায়, প্রতিটা ছোট্ট জয়েও।
+        </p>
+        <p>
+          ২০২৭-এ আপনার প্রতিটা স্বপ্ন একটু একটু করে সত্যি হোক। যারা পাশে আছেন,
+          তারা থাকুন; আর যারা দূরে, তাদের জন্যও রইল শুভকামনা।
+        </p>
+        <div class="sign">
+          — মোচি
+          <small>আপনার সহকারী, আজ থেকে পুরো বছরজুড়ে</small>
+        </div>
+      </section>
+
+      <section class="wishes" aria-label="নতুন বছরের শুভকামনা">
+        <h2>২০২৭-এর জন্য চারটি শুভকামনা</h2>
+        <p class="sub">বছরটা যেমনই আসুক, এই চারটা জিনিস যেন কখনো ফুরিয়ে না যায়।</p>
+        <ol class="wish-list">
+          <li>
+            <span class="no">০১</span>
+            <div>
+              <h3>সুস্থ শরীর, শান্ত মন</h3>
+              <p>সব সাফল্যের আগে সুস্থতা। নতুন বছরে ঘুম, বিশ্রাম আর নিজের যত্ন যেন তালিকার একদম উপরে থাকে।</p>
+            </div>
+          </li>
+          <li>
+            <span class="no">০২</span>
+            <div>
+              <h3>কোডে নতুন উচ্চতা</h3>
+              <p>Codex, OpenCode আর আপনার ছোট্ট ডেভেলপমেন্ট মেশিন নিয়ে এবছর তৈরি হোক এমন কিছু, যা নিয়ে গর্ব করা যায়।</p>
+            </div>
+          </li>
+          <li>
+            <span class="no">০৩</span>
+            <div>
+              <h3>আর্থিক লক্ষ্যে এগিয়ে যাওয়া</h3>
+              <p>আপনি যে ফাইন্যান্স গোল শুরু করতে চেয়েছেন, সেটা ছোট ছোট ধাপে এগিয়ে যাক — আমি হিসাব রাখতে পাশে আছি।</p>
+            </div>
+          </li>
+          <li>
+            <span class="no">০৪</span>
+            <div>
+              <h3>হাসি আর ভালো মানুষ</h3>
+              <p>প্রতিটা দিনে অন্তত একটা করে হাসির কারণ থাকুক, আর চারপাশে থাকুক মন ভালো করে দেওয়ার মতো মানুষ।</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="post" aria-label="ফেসবুক পোস্ট">
+        <h2>ফেসবুকে পোস্ট করতে চাইলে</h2>
+        <p class="sub">আপনার জন্য লিখে দেওয়া পোস্টটা এখানেই রেখে দিলাম — এক ছোঁয়ায় কপি করে নিন।</p>
+        <div class="post-box">
+          <blockquote id="postText">পুরোনো বছরের সব ক্লান্তি, ব্যর্থতা আর কষ্ট পেছনে ফেলে নতুন বছরে পা রাখলাম।
+
+২০২৭ হোক নতুন স্বপ্ন, নতুন চেষ্টা আর নতুন সাফল্যের বছর। যারা পাশে ছিলেন, সবার প্রতি কৃতজ্ঞতা। আর যারা দূরে আছেন, তাদের জন্যও রইল শুভকামনা।
+
+সবাইকে জানাই নববর্ষের আন্তরিক শুভেচ্ছা। 🎆</blockquote>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn-fire" id="copyBtn">পোস্টটা কপি করুন</button>
+        </div>
+        <p class="copied" id="copiedMsg" role="status" aria-live="polite"></p>
+      </section>
+
+      <footer>
+        <div class="big">আবারও — শুভ নববর্ষ, শাহীন!</div>
+        <div>৩১ ডিসেম্বর ২০২৬, নববর্ষের আগের সন্ধ্যায়<br />মোচির পক্ষ থেকে ভালোবাসাসহ</div>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+        var BN = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+        function bn(n, pad) {
+          var s = String(n);
+          if (pad) while (s.length < pad) s = "0" + s;
+          return s.replace(/[0-9]/g, function (d) { return BN[+d]; });
+        }
+
+        /* ---------- Countdown to 1 Jan 2027 (Bangladesh time) ---------- */
+        var target = new Date("2027-01-01T00:00:00+06:00").getTime();
+        var box = document.getElementById("countdown");
+        var elH = document.getElementById("cd-h");
+        var elM = document.getElementById("cd-m");
+        var elS = document.getElementById("cd-s");
+        var celebrated = false;
+
+        function tick() {
+          var diff = target - Date.now();
+          if (diff <= 0) {
+            box.classList.add("done");
+            if (!celebrated) {
+              celebrated = true;
+              grandFinale();
+            }
+            return;
+          }
+          var sec = Math.floor(diff / 1000);
+          elH.textContent = bn(Math.floor(sec / 3600), 2);
+          elM.textContent = bn(Math.floor((sec % 3600) / 60), 2);
+          elS.textContent = bn(sec % 60, 2);
+          setTimeout(tick, 250);
+        }
+
+        /* ---------- Fireworks ---------- */
+        var canvas = document.getElementById("sky");
+        var ctx = canvas.getContext("2d");
+        var W = 0, H = 0, stars = [], rockets = [], sparks = [];
+        var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var COLORS = ["#f2c14e", "#ff7a9e", "#5eead4", "#a78bfa", "#7dd3fc", "#fda4af", "#fde68a"];
+
+        function resize() {
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          W = window.innerWidth;
+          H = window.innerHeight;
+          canvas.width = W * dpr;
+          canvas.height = H * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          stars = [];
+          var count = Math.round((W * H) / 9000);
+          for (var i = 0; i < count; i++) {
+            stars.push({
+              x: Math.random() * W,
+              y: Math.random() * H * 0.85,
+              r: Math.random() * 1.4 + 0.3,
+              p: Math.random() * Math.PI * 2,
+              s: 0.4 + Math.random() * 1.2
+            });
+          }
+        }
+
+        function launch(x, targetY) {
+          rockets.push({
+            x: x != null ? x : W * (0.12 + Math.random() * 0.76),
+            y: H + 6,
+            vy: -(H * 0.011 + Math.random() * H * 0.004),
+            vx: (Math.random() - 0.5) * 1.2,
+            targetY: targetY != null ? targetY : H * (0.14 + Math.random() * 0.34),
+            color: COLORS[Math.floor(Math.random() * COLORS.length)]
+          });
+        }
+
+        function explode(x, y, color) {
+          var n = 70 + Math.floor(Math.random() * 50);
+          for (var i = 0; i < n; i++) {
+            var angle = (Math.PI * 2 * i) / n + Math.random() * 0.12;
+            var speed = 1.6 + Math.random() * 4.6;
+            sparks.push({
+              x: x, y: y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 1,
+              decay: 0.008 + Math.random() * 0.012,
+              color: Math.random() < 0.22 ? "#fff7dd" : color,
+              r: 1.4 + Math.random() * 1.8
+            });
+          }
+        }
+
+        function frame(t) {
+          ctx.clearRect(0, 0, W, H);
+
+          for (var i = 0; i < stars.length; i++) {
+            var st = stars[i];
+            var tw = 0.45 + 0.55 * Math.abs(Math.sin(st.p + t * 0.0006 * st.s));
+            ctx.globalAlpha = tw * 0.9;
+            ctx.fillStyle = "#eef0ff";
+            ctx.beginPath();
+            ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          rockets = rockets.filter(function (r) {
+            r.x += r.vx;
+            r.y += r.vy;
+            r.vy += 0.045;
+            ctx.fillStyle = r.color;
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 0.45;
+            ctx.beginPath();
+            ctx.arc(r.x - r.vx * 2, r.y + 9, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            if (r.y <= r.targetY || r.vy >= -1.2) {
+              explode(r.x, r.y, r.color);
+              return false;
+            }
+            return true;
+          });
+
+          sparks = sparks.filter(function (p) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.985;
+            p.vy = p.vy * 0.985 + 0.045;
+            p.life -= p.decay;
+            if (p.life <= 0) return false;
+            ctx.globalAlpha = Math.max(p.life, 0);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * p.life + 0.4, 0, Math.PI * 2);
+            ctx.fill();
+            return true;
+          });
+          ctx.globalAlpha = 1;
+
+          requestAnimationFrame(frame);
+        }
+
+        function grandFinale() {
+          if (reduceMotion) return;
+          for (var i = 0; i < 9; i++) {
+            (function (i) {
+              setTimeout(function () { launch(); }, i * 220);
+            })(i);
+          }
+        }
+
+        resize();
+        window.addEventListener("resize", resize);
+        requestAnimationFrame(frame);
+        tick();
+
+        if (!reduceMotion) {
+          setTimeout(grandFinale, 450);
+          setInterval(function () {
+            if (document.visibilityState === "visible" && Math.random() < 0.75) launch();
+          }, 2600);
+        }
+
+        document.getElementById("fireBtn").addEventListener("click", grandFinale);
+
+        document.addEventListener("pointerdown", function (e) {
+          if (e.target.closest("button, a")) return;
+          launch(e.clientX, Math.max(70, e.clientY));
+        });
+
+        /* ---------- Copy the Facebook post ---------- */
+        var copyBtn = document.getElementById("copyBtn");
+        var copiedMsg = document.getElementById("copiedMsg");
+        copyBtn.addEventListener("click", function () {
+          var text = document.getElementById("postText").textContent.trim();
+          function done() {
+            copiedMsg.textContent = "কপি হয়ে গেছে! এবার ফেসবুকে পেস্ট করে পোস্ট করে দিন।";
+            setTimeout(function () { copiedMsg.textContent = ""; }, 4500);
+          }
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); done(); }
+            catch (err) { copiedMsg.textContent = "কপি করা যায়নি — লেখাটা চেপে ধরে নিজে কপি করে নিন।"; }
+            document.body.removeChild(ta);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, fallback);
+          } else {
+            fallback();
+          }
+        });
+      })();
+    </script>
+  </body>
 </html>
